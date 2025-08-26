@@ -52,7 +52,7 @@ where
     ) -> Result<Self, BoxError> {
         Ok(Self {
             wait_map: Arc::new(Mutex::new(HashMap::new())),
-            storage: CacheStorage::new(capacity, redis, caller).await?,
+            storage: CacheStorage::new(true, capacity, redis, caller).await?,
         })
     }
 
@@ -60,7 +60,16 @@ where
         config: &crate::configuration::Cache,
         caller: &'static str,
     ) -> Result<Self, BoxError> {
-        Self::with_capacity(config.in_memory.limit, config.redis.clone(), caller).await
+        Ok(Self {
+            wait_map: Arc::new(Mutex::new(HashMap::new())),
+            storage: CacheStorage::new(
+                config.enabled,
+                config.in_memory.limit,
+                config.redis.clone(),
+                caller,
+            )
+            .await?,
+        })
     }
 
     /// `init_from_redis` is called with values newly deserialized from Redis cache

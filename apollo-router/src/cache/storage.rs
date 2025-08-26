@@ -52,6 +52,7 @@ pub(crate) type InMemoryCache<K, V> = Arc<Mutex<LruCache<K, V>>>;
 #[derive(Clone)]
 pub(crate) struct CacheStorage<K: KeyType, V: ValueType> {
     caller: &'static str,
+    enabled: bool,
     inner: Arc<Mutex<LruCache<K, V>>>,
     redis: Option<RedisCacheStorage>,
     cache_size: Arc<AtomicI64>,
@@ -67,11 +68,13 @@ where
     V: ValueType,
 {
     pub(crate) async fn new(
+        enabled: bool,
         max_capacity: NonZeroUsize,
         config: Option<RedisCache>,
         caller: &'static str,
     ) -> Result<Self, BoxError> {
         Ok(Self {
+            enabled,
             cache_size_gauge: Default::default(),
             cache_estimated_storage_gauge: Default::default(),
             cache_size: Default::default(),
@@ -102,6 +105,7 @@ where
 
     pub(crate) fn new_in_memory(max_capacity: NonZeroUsize, caller: &'static str) -> Self {
         Self {
+            enabled: true,
             cache_size_gauge: Default::default(),
             cache_estimated_storage_gauge: Default::default(),
             cache_size: Default::default(),
@@ -163,6 +167,9 @@ where
         key: &K,
         mut init_from_redis: impl FnMut(&mut V) -> Result<(), String>,
     ) -> Option<V> {
+        if !self.enabled {
+            return None;
+        }
         let instant_memory = Instant::now();
         let res = self.inner.lock().await.get(key).cloned();
 
@@ -236,6 +243,9 @@ where
     }
 
     pub(crate) async fn insert(&self, key: K, value: V) {
+        if !self.enabled {
+            return;
+        }
         if let Some(redis) = self.redis.as_ref() {
             redis
                 .insert(RedisKey(key.clone()), RedisValue(value.clone()), None)
@@ -249,6 +259,9 @@ where
     where
         V: ValueType,
     {
+        if !self.enabled {
+            return;
+        }
         // Update the cache size and estimated storage size
         // This is cheaper than trying to estimate the cache storage size by iterating over the cache
         let new_value_size = value.estimated_size().unwrap_or(0) as i64;

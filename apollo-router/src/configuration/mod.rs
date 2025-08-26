@@ -594,7 +594,7 @@ fn gen_schema(
                 .unwrap_or_default()
                 .into_iter()
                 // Wrap plugin name with regex start/end to enforce exact match
-                .map(|(k, v)| (format!("^{k}$"), v))
+                .map(|(k, v)| (format!("^{}$", k), v))
                 .collect(),
             ..Default::default()
         })),
@@ -940,6 +940,7 @@ impl QueryPlanning {
 #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub(crate) struct QueryPlanCache {
+    pub(crate) enabled: bool,
     /// Configures the in memory cache (always active)
     pub(crate) in_memory: InMemoryCache,
     /// Configures and activates the Redis cache
@@ -1004,6 +1005,7 @@ fn default_query_planner_cache_pool_size() -> u32 {
 #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub(crate) struct Cache {
+    pub(crate) enabled: bool,
     /// Configures the in memory cache (always active)
     pub(crate) in_memory: InMemoryCache,
     /// Configures and activates the Redis cache
@@ -1013,6 +1015,7 @@ pub(crate) struct Cache {
 impl From<QueryPlanCache> for Cache {
     fn from(value: QueryPlanCache) -> Self {
         Cache {
+            enabled: value.enabled,
             in_memory: value.in_memory,
             redis: value.redis.map(Into::into),
         }
